@@ -1,0 +1,9 @@
+{
+  "projectId": "74030190",
+  "functions": {
+    "check-uptime": {
+      "hasChanged": false,
+      "hash": "8bcbf47fe473c19dc00cc8caaa499a6ceb3bf957036172473868419a8572a1f2"
+    }
+  }
+}

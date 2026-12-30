@@ -1,0 +1,5 @@
+# Supabase edge functions
+
+[functions.check-uptime]
+verify_jwt = false
+entrypoint = "./functions/check-uptime/index.ts"
