@@ -6,6 +6,61 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
+interface SslInfo {
+  usesHttps: boolean;
+  sslValid: boolean | null;
+  sslIssuer: string | null;
+  sslExpiresAt: string | null;
+  sslDaysLeft: number | null;
+  sslError: string | null;
+}
+
+// Deno's TLS APIs lack certificate detail access, so use a TLS-checking API
+// (api.domainee.dev — public, no key required, 30 req/min).
+async function checkSsl(hostname: string, usesHttps: boolean): Promise<SslInfo> {
+  const empty: SslInfo = {
+    usesHttps: usesHttps,
+    sslValid: null,
+    sslIssuer: null,
+    sslExpiresAt: null,
+    sslDaysLeft: null,
+    sslError: null,
+  };
+  if (!usesHttps) {
+    return { ...empty, sslValid: false, sslError: "Site does not use HTTPS" };
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    const res = await fetch(`https://api.domainee.dev/v1/tools/ssl-check?host=${encodeURIComponent(hostname)}`, {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) {
+      return { ...empty, sslError: `SSL check failed (HTTP ${res.status})` };
+    }
+    const body = await res.json();
+    if (!body?.ok || !body?.data || typeof body.data !== "object") {
+      return { ...empty, sslError: "No SSL certificate found" };
+    }
+    const r = body.data;
+    const daysLeft = typeof r.daysUntilExpiry === "number" ? r.daysUntilExpiry : null;
+    const valid = r.authorized === true && r.expired === false && daysLeft != null && daysLeft >= 0;
+    const issuerOrg = typeof r.issuer?.O === "string" && r.issuer.O ? r.issuer.O : null;
+    const issuerCn = typeof r.issuer?.CN === "string" ? r.issuer.CN : null;
+    return {
+      usesHttps: true,
+      sslValid: valid,
+      sslIssuer: issuerOrg ?? issuerCn,
+      sslExpiresAt: typeof r.validTo === "string" ? new Date(r.validTo).toISOString() : null,
+      sslDaysLeft: daysLeft,
+      sslError: null,
+    };
+  } catch {
+    return { ...empty, sslError: "SSL check could not be completed" };
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -69,6 +124,8 @@ Deno.serve(async (req: Request) => {
     }
     const responseTimeMs = Math.round(performance.now() - startedAt);
 
+    const ssl = await checkSsl(parsed.hostname, parsed.protocol === "https:");
+
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
@@ -80,6 +137,11 @@ Deno.serve(async (req: Request) => {
       status_code: statusCode,
       response_time_ms: responseTimeMs,
       error_message: errorMessage,
+      uses_https: ssl.usesHttps,
+      ssl_valid: ssl.sslValid,
+      ssl_issuer: ssl.sslIssuer,
+      ssl_expires_at: ssl.sslExpiresAt,
+      ssl_days_left: ssl.sslDaysLeft,
     });
 
     if (dbError) {
@@ -97,6 +159,14 @@ Deno.serve(async (req: Request) => {
         responseTimeMs,
         errorMessage,
         checkedAt: new Date().toISOString(),
+        ssl: {
+          usesHttps: ssl.usesHttps,
+          sslValid: ssl.sslValid,
+          sslIssuer: ssl.sslIssuer,
+          sslExpiresAt: ssl.sslExpiresAt,
+          sslDaysLeft: ssl.sslDaysLeft,
+          sslError: ssl.sslError,
+        },
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
