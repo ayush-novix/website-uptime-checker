@@ -6,7 +6,7 @@
 - Hindi/Hinglish user; UI copy is user-facing and may mirror that tone.
 - Intended as a production-quality, fully featured utility (per `.bolt/prompt`).
 - Includes an SSL certificate & security check alongside uptime: HTTPS usage, SSL validity, issuer, expiry date, days remaining.
-- Now has background site monitoring: `monitored_sites` table with per-site email alerting on downtime via Resend.
+- Background site monitoring: `monitored_sites` table with per-site email alerting on downtime via Resend, now triggered automatically every 5 minutes via cron.
 
 ## Brand personality & voice
 
@@ -30,14 +30,17 @@
 - History and up/down counts derived from stored checks.
 - Pre-SSL-feature checks show "Unknown" for SSL fields.
 - Table `monitored_sites`: `id` (uuid PK), `url` (text, not null), `email` (text, not null), `status` (text, default 'UP'), `last_checked_at` (timestamptz), `created_at` (timestamptz default now()); RLS enabled with public INSERT and SELECT only; service_role grants added for the monitor function.
-- Edge function `check-monitored-sites` deployed: iterates all `monitored_sites` rows, pings each URL (10s timeout), updates `status` and `last_checked_at`, sends email via Resend (`RESEND_API_KEY` secret) to the row's `email` only on UP→DOWN transition (no repeated alerts while already DOWN). Returns counts of checked sites, alerts sent, and per-site results. Frontend intentionally untouched for this feature.
+- Edge function `check-monitored-sites`: iterates all `monitored_sites` rows, pings each URL (10s timeout), updates `status` and `last_checked_at`, sends email via Resend (`RESEND_API_KEY` secret) to the row's `email` only on UP→DOWN transition. Frontend intentionally untouched for monitoring feature.
+- Cron-based monitoring chosen (over UI button): pg_cron + pg_net extensions enabled; job `check-monitored-sites-every-5-min` on schedule `*/5 * * * *` calls the edge function via HTTP POST from the database.
+- Secrets stored in Supabase Vault (`uptime_project_url`, `uptime_service_role_key`); cron reads them at runtime rather than embedding plaintext in the cron command. No actual keys/URLs stored in memory.
 - Resend currently uses the test sender (`onboarding@resend.dev`), limited to the account owner's verified email; custom domain verification needed for production sends.
 - No extra UI/icon/theme packages unless requested (per `.bolt/prompt`).
 
 ## Open questions & assumptions
 
-- Trigger for `check-monitored-sites` undecided: UI "Monitor sites" button vs. cron-based automatic checking (e.g., every 5 minutes) — suggested, awaiting user confirmation.
+- **Blocking**: Vault secrets `uptime_project_url` and `uptime_service_role_key` currently contain placeholders — user must set real values via Supabase dashboard (Settings → API) or ask for a generated update command; until then cron calls will fail.
 - Resend production sending requires domain verification — offered, not yet confirmed.
 - No domain ownership verification or per-user accounts yet; existing history appears shared/global (assumed acceptable).
 - Whether users want URL paths (not just domains) or HTTPS-specific handling is unconfirmed.
 - Which TLS-check API is used is an implementation detail; third-party reliability/rate limits unverified long-term.
+- Cron execution health (pg_cron job success/failure monitoring) not yet set up.
