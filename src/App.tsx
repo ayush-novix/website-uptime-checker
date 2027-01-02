@@ -231,7 +231,7 @@ export default function App() {
       <div className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
         <header className="text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800/60 px-4 py-1.5 text-sm text-slate-300">
-            <img src="/logo.png" alt="SitePulse" className="h-5 w-5 rounded" /> SitePulse
+            <img src="/website%20logo.webp" alt="SitePulse" className="h-5 w-5 rounded" /> SitePulse
           </div>
           <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-5xl">
             Is your site <span className="text-emerald-400">live</span> or{' '}
