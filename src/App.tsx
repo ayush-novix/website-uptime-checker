@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { CheckRow, SslInfo, UptimeResult } from '@/types';
+import { MonitorAlertsCard } from '@/components/MonitorAlertsCard';
 
 function timeAgo(iso: string): string {
   const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
@@ -350,7 +351,7 @@ export default function App() {
             <SslSection ssl={result.ssl} domain={result.domain} />
           </>
         )}
-
+<MonitorAlertsCard />
         <section className="mt-12">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-lg font-semibold">
