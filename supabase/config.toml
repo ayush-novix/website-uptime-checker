@@ -3,3 +3,7 @@
 [functions.check-uptime]
 verify_jwt = false
 entrypoint = "./functions/check-uptime/index.ts"
+
+[functions.check-monitored-sites]
+verify_jwt = false
+entrypoint = "./functions/check-monitored-sites/index.ts"

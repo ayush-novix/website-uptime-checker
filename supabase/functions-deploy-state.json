@@ -4,6 +4,10 @@
     "check-uptime": {
       "hasChanged": false,
       "hash": "6c7d59fc691c561da0bbc16d02a5f2a23adc927d242b953c12a34dd834535dd2"
+    },
+    "check-monitored-sites": {
+      "hasChanged": false,
+      "hash": "bcbd2f3a31b07a3a3009dd7935c5bceb578840df16057a8d28407b563f735412"
     }
   }
 }
